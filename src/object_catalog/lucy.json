@@ -1,0 +1,24 @@
+[
+    {
+        "id": "asgth",
+        "name": "ALL SPEAKERS GO TO HEAVEN",
+        "category": "Digicore",
+        "date": "2026-09-18",
+        "source": "soundcloud.com",
+        "duration_seconds": 211,
+        "artist": "Lucy Bedroque",
+        "album": "c",
+        "type": "AudioItem"
+    },
+    {
+        "id": "tnc",
+        "name": "THE 9TH CIRCLE",
+        "category": "Digicore",
+        "date": "2026-09-18",
+        "source": "soundcloud.com",
+        "duration_seconds": 122,
+        "artist": "Lucy Bedroque",
+        "album": "c",
+        "type": "AudioItem"
+    }
+]

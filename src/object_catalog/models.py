@@ -1,8 +1,13 @@
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
 from datetime import date
 from re import fullmatch
 
-from src.object_catalog.errors import DuplicateError, InvalidItemError
+from src.object_catalog.errors import (
+    DuplicateError,
+    InvalidItemError,
+    ItemNotFoundError,
+)
 from src.object_catalog.utils import time_format
 
 
@@ -115,5 +120,68 @@ class MediaCatalog:
             raise DuplicateError(f"Trying to insert object with existing id \"{item.id}\" in catalog")
 
         self.data[item.id] = item
-            
 
+        if item.category not in self.categories:
+            self.categories[item.category] = []
+        self.categories[item.category].append(item.id)
+
+        if item.name not in self.names:
+            self.names[item.name] = []
+        self.names[item.name].append(item.id)
+
+    def get(self, item_id: str) -> MediaItem | None:
+        return self.data.get(item_id)
+
+    def remove(self, item_id: str) -> None:
+        if item_id not in self.data:
+            raise ItemNotFoundError(f"Item with id \"{item_id}\" not found in catalog")
+
+        item = self.data.pop(item_id)
+
+        self.categories[item.category].remove(item.id)
+        if not self.categories[item.category]:
+            self.categories.pop(item.category)
+
+        self.names[item.name].remove(item.id)
+        if not self.names[item.name]:
+            self.names.pop(item.name)
+
+    def find_by_category(self, category: str) -> list[MediaItem]:
+        item_ids = self.categories.get(category, [])
+        return [self.data[item_id] for item_id in item_ids]
+
+    def find_by_name(self, name: str) -> list[MediaItem]:
+        item_ids = self.names.get(name, [])
+        return [self.data[item_id] for item_id in item_ids]
+
+    def save_to_json(self, filepath:str) -> None:
+        items_to_save = []
+        for item in self.data.values():
+            item_dict = asdict(item)
+            item_dict["type"] = item.__class__.__name__
+            item_dict["date"] = item.date.isoformat()
+            items_to_save.append(item_dict)
+
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(items_to_save, f, ensure_ascii=False, indent=4)
+
+    @classmethod
+    def load_from_json(cls, filepath:str) -> "MediaCatalog":
+        catalog = cls(categories={}, data={}, names={})
+
+        type_map = {"MediaItem": MediaItem, "AudioItem": AudioItem, "VideoItem": VideoItem}
+
+        with open(filepath, "r", encoding="utf-8") as f:
+            raw_items = json.load(f)
+
+        for raw in raw_items:
+            item_type = raw.pop("type", "MediaItem")
+            item_cls = type_map.get(item_type)
+            if not item_cls:
+                raise InvalidItemError(f"Unknown item type: {item_type}")
+
+            raw["date"] = date.fromisoformat(raw["date"])
+            item = item_cls(**raw)
+            catalog.add(item)
+
+        return catalog

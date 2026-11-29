@@ -6,3 +6,6 @@ class InvalidItemError(ObjectCatalogError):
 
 class DuplicateError(ObjectCatalogError):
     pass
+
+class ItemNotFoundError(ObjectCatalogError):
+    pass
