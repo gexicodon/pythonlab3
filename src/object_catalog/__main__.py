@@ -40,11 +40,7 @@ def main() -> None:
                 case 4:
                     item_id = input("Input ID to find:")
                     result = catalog.get(item_id)
-                    if result is not None:
-                        print("Item successfully found!")
-                        print(result.__str__())
-                    else:
-                        print("Item not found!")
+                    print(result.__str__())
                 case 5:
                     category = input("Enter your category:")
                     items = catalog.find_by_category(category)
