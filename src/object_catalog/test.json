@@ -1,34 +1,16 @@
-[
-    {
-        "id": "asgth",
-        "name": "ALL SPEAKERS GO TO HEAVEN",
-        "category": "Digicore",
-        "date": "2026-09-18",
-        "source": "soundcloud.com",
-        "duration_seconds": 211,
-        "artist": "Lucy Bedroque",
-        "album": "c",
-        "type": "AudioItem"
-    },
-    {
-        "id": "tnc",
-        "name": "THE 9TH CIRCLE",
-        "category": "Digicore",
-        "date": "2026-09-18",
-        "source": "soundcloud.com",
-        "duration_seconds": 122,
-        "artist": "Lucy Bedroque",
-        "album": "c",
-        "type": "AudioItem"
-    },
-    {
-        "id": "vbejrbbjf",
-        "name": "testo",
-        "category": "test",
-        "date": "2025-01-01",
-        "source": "hgdfhkjgfd",
-        "duration_seconds": 67,
-        "resolution": "1920x1080",
-        "type": "VideoItem"
-    }
-]
+{
+    "format_version": "4feafec4adaf1e968dd3f919039279746ac7d06af4d7b8a43caf9574cf4599a4",
+    "items": [
+        {
+            "id": "jskjds",
+            "name": "ljsdljdks",
+            "category": "jldfjl",
+            "date": "2025-12-01",
+            "source": "jdsfajdaf",
+            "duration_seconds": 67,
+            "artist": "очоыв",
+            "album": "jdfljdsjsl",
+            "type": "AudioItem"
+        }
+    ]
+}

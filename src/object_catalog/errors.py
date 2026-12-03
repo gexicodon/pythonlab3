@@ -9,3 +9,9 @@ class DuplicateError(ObjectCatalogError):
 
 class ItemNotFoundError(ObjectCatalogError):
     pass
+
+class CorruptedFileError(ObjectCatalogError):
+    pass
+
+class UnsupportedFormatError(ObjectCatalogError):
+    pass

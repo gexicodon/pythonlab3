@@ -1,10 +1,6 @@
 from datetime import date
 
-from src.object_catalog.errors import (
-    DuplicateError,
-    InvalidItemError,
-    ItemNotFoundError,
-)
+from src.object_catalog.errors import ObjectCatalogError
 from src.object_catalog.models import AudioItem, MediaCatalog, MediaItem, VideoItem
 
 
@@ -14,7 +10,7 @@ def print_catalog(catalog: MediaCatalog) -> None:
 
 def main() -> None:
     print("=== Demonstration of catalog ===")
-    catalog = MediaCatalog(categories={}, data={}, names={})
+    catalog = MediaCatalog()
     while True:
         choice = input("1 - Print catalog\n2 - Add item to catalog\n3 - Delete item from catalog\n4 - Get item by ID\n5 - Find item by category\n6 - Find item by name\n7 - export catalog to JSON\n8 - import catalog from JSON\n0 - exit\nYour choice:")
         try:
@@ -54,7 +50,7 @@ def main() -> None:
                     catalog.save_to_json(input("Please enter path to save a JSON file:"))
 
                 case 8:
-                    catalog = MediaCatalog.load_from_json(input("Please input the filepath of JSON file:"))
+                    catalog.load_from_json(input("Please input the filepath of JSON file:"))
 
                 case 0:
                     print("Goodbye!")
@@ -63,7 +59,7 @@ def main() -> None:
                 case _:
                     print("Invalid input")
 
-        except (ValueError, InvalidItemError, DuplicateError, ItemNotFoundError, FileNotFoundError) as e:
+        except (ValueError, ObjectCatalogError, FileNotFoundError) as e:
                     print(f"{e.__class__.__name__}: {e}")
 
 if __name__ == "__main__":

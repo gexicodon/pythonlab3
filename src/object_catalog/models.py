@@ -1,17 +1,22 @@
+import hashlib
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import MISSING, asdict, dataclass, field, fields
 from datetime import date
 from re import fullmatch
+from typing import ClassVar
 
 from src.object_catalog.errors import (
+    CorruptedFileError,
     DuplicateError,
     InvalidItemError,
     ItemNotFoundError,
+    ObjectCatalogError,
+    UnsupportedFormatError,
 )
 from src.object_catalog.utils import time_format
 
 
-@dataclass
+@dataclass(frozen=True)
 class MediaItem:
     id: str
     name: str
@@ -42,7 +47,7 @@ class MediaItem:
         return f"| ID: {self.id} | Name: {self.name} | Category: {self.category} | Source: {self.source} | Date: {self.date} |"
 
 
-@dataclass
+@dataclass(frozen=True)
 class VideoItem(MediaItem):
     duration_seconds: int
     resolution: str
@@ -63,7 +68,7 @@ class VideoItem(MediaItem):
         return f"{base_str} Duration: {time_format(self.duration_seconds)} | Resolution: {self.resolution} |"
 
 
-@dataclass
+@dataclass(frozen=True)
 class AudioItem(MediaItem):
     duration_seconds: int
     artist: str | None = None
@@ -99,9 +104,15 @@ class AudioItem(MediaItem):
 
 @dataclass
 class MediaCatalog:
-    data: dict[str, MediaItem]
-    categories: dict[str, list[str]]
-    names: dict[str, list[str]]
+    data: dict[str, MediaItem] = field(default_factory=dict)
+    categories: dict[str, list[str]] = field(default_factory=dict)
+    names: dict[str, list[str]] = field(default_factory=dict)
+
+    ITEM_TYPES: ClassVar[dict[str, type[MediaItem]]] = {
+        "MediaItem": MediaItem,
+        "VideoItem": VideoItem,
+        "AudioItem": AudioItem,
+    }
 
     def __len__(self) -> int:
         return len(self.data)
@@ -111,6 +122,38 @@ class MediaCatalog:
 
     def __contains__(self, item_id: str) -> bool:
         return item_id in self.data
+
+    @classmethod
+    def get_json_schema(cls) -> dict:
+        schema = {}
+
+        for type_name, item_cls in cls.ITEM_TYPES.items():
+            schema[type_name] = {}
+
+            for f in fields(item_cls):
+                schema[type_name][f.name] = {
+                    "type": str(f.type),
+                    "required": (
+                            f.default is MISSING and f.default_factory is MISSING
+                    ),
+                }
+
+        schema["serialization"] = {
+            "date": "isoformat",
+            "type": "class-name",
+        }
+
+        return schema
+
+    @classmethod
+    def get_format_version(cls) -> str:
+        schema = json.dumps(
+            cls.get_json_schema(),
+            sort_keys=True,
+            ensure_ascii=False
+        )
+        return hashlib.sha256(schema.encode("utf-8")).hexdigest()
+
 
     def add(self, item: MediaItem) -> None:
         if not isinstance(item, MediaItem):
@@ -166,26 +209,74 @@ class MediaCatalog:
             item_dict["date"] = item.date.isoformat()
             items_to_save.append(item_dict)
 
+        export_data = {
+            "format_version": self.get_format_version(),
+            "items": items_to_save,
+        }
+
         with open(filepath, "w", encoding="utf-8") as f:
-            json.dump(items_to_save, f, ensure_ascii=False, indent=4)
+            json.dump(export_data, f, ensure_ascii=False, indent=4)
 
-    @classmethod
-    def load_from_json(cls, filepath:str) -> "MediaCatalog":
-        catalog = cls(categories={}, data={}, names={})
+    def load_from_json(self, filepath:str) -> None:
+        try:
+            with open(filepath, "r", encoding="utf-8") as f:
+                export_data = json.load(f)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError) as e:
+            raise CorruptedFileError(f"Failed to read JSON from file: {e}") from e
 
-        type_map = {"MediaItem": MediaItem, "AudioItem": AudioItem, "VideoItem": VideoItem}
+        if not isinstance(export_data, dict):
+            raise CorruptedFileError("Root of the catalog must be an object")
 
-        with open(filepath, "r", encoding="utf-8") as f:
-            raw_items = json.load(f)
+        if "format_version" not in export_data:
+            raise CorruptedFileError("Missing format version in catalog")
+
+        if "items" not in export_data:
+            raise CorruptedFileError("Missing items in catalog")
+
+        expected_version = self.get_format_version()
+        version = export_data["format_version"]
+        if not isinstance(version, str) or version != expected_version:
+            raise UnsupportedFormatError(f"Unsupported format version: \"{version}\" (expected \"{expected_version}\")")
+
+        raw_items = export_data["items"]
+        if not isinstance(raw_items, list):
+            raise CorruptedFileError(f"Expected a list of items, got {type(raw_items)}")
+
+        catalog = MediaCatalog()
 
         for raw in raw_items:
-            item_type = raw.pop("type", "MediaItem")
-            item_cls = type_map.get(item_type)
-            if not item_cls:
-                raise InvalidItemError(f"Unknown item type: {item_type}")
+            if not isinstance(raw, dict):
+                raise CorruptedFileError("Each item in \"items\" must be a JSON object")
 
-            raw["date"] = date.fromisoformat(raw["date"])
-            item = item_cls(**raw)
-            catalog.add(item)
+            raw_copy = dict(raw)
 
-        return catalog
+            if "type" not in raw_copy:
+                raise CorruptedFileError("Missing \"type\" field")
+
+            item_type = raw_copy.pop("type")
+
+            if not isinstance(item_type, str):
+                raise CorruptedFileError("Item type must be a string")
+
+            item_cls = self.ITEM_TYPES.get(item_type)
+            if item_cls is None:
+                raise CorruptedFileError(f"Unknown item type: {item_type}")
+
+            if "date" not in raw_copy or not isinstance(raw_copy["date"], str):
+                raise CorruptedFileError("Missing or invalid \"date\" field")
+
+            try:
+                raw_copy["date"] = date.fromisoformat(raw_copy["date"])
+                item = item_cls(**raw_copy)
+                catalog.add(item)
+            except (ValueError, TypeError, ObjectCatalogError) as e:
+                raise CorruptedFileError(f"Invalid item data in JSON: {e}") from e
+
+        self.data = catalog.data
+        self.categories = catalog.categories
+        self.names = catalog.names
+
+
+
+
+
