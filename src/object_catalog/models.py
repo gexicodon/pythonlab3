@@ -1,7 +1,7 @@
-import hashlib
 import json
 from dataclasses import MISSING, asdict, dataclass, field, fields
 from datetime import date
+from json import JSONDecodeError
 from re import fullmatch
 from typing import ClassVar
 
@@ -73,7 +73,7 @@ class AudioItem(MediaItem):
     duration_seconds: int
     artist: str | None = None
     album: str | None = None
-
+    migrant: str | None = None
 
     def __post_init__(self):
         super().__post_init__()
@@ -116,7 +116,7 @@ class MediaCatalog:
 
     def __len__(self) -> int:
         return len(self.data)
-    
+
     def __iter__(self):
         return iter(self.data.values())
 
@@ -124,35 +124,98 @@ class MediaCatalog:
         return item_id in self.data
 
     @classmethod
-    def get_json_schema(cls) -> dict:
-        schema = {}
-
+    def get_contract_scheme(cls) -> dict[str, dict[str, str]]:
+        scheme: dict[str, dict[str, str]] = {}
         for type_name, item_cls in cls.ITEM_TYPES.items():
-            schema[type_name] = {}
+            scheme[type_name] = {f.name: str(f.type) for f in fields(item_cls)}
 
-            for f in fields(item_cls):
-                schema[type_name][f.name] = {
-                    "type": str(f.type),
-                    "required": (
-                            f.default is MISSING and f.default_factory is MISSING
-                    ),
-                }
+        return scheme
 
-        schema["serialization"] = {
-            "date": "isoformat",
-            "type": "class-name",
-        }
+    @classmethod
+    def migrate_prev_to_curr(cls, data: dict, prev_version: str, target_version: str) -> None:
+        if not isinstance(data.get("items"), list):
+            raise CorruptedFileError(f"Expected a list of items, got {type(data.get('items'))}")
 
-        return schema
+        try:
+            with open(".catalog_history/contract_history.json", "r", encoding="utf-8") as f:
+                contract_history = json.load(f)
+        except (FileNotFoundError, JSONDecodeError) as e:
+            raise UnsupportedFormatError("Contract history not found for migration") from e
+
+        schemes_by_ver = {str(revision["version"]): revision["scheme"] for revision in contract_history}
+        if prev_version not in schemes_by_ver or target_version not in schemes_by_ver:
+            raise UnsupportedFormatError(f"Missing schema definition for migration {prev_version} -> {target_version}")
+
+        prev_scheme = schemes_by_ver[prev_version]
+        target_scheme = schemes_by_ver[target_version]
+
+        migrated_items = []
+        for raw_item in data["items"]:
+            if not isinstance(raw_item, dict) or "type" not in raw_item:
+                raise CorruptedFileError("Invalid item structure during migration")
+
+            item_copy = dict(raw_item)
+            item_type = item_copy["type"]
+
+            if item_type not in cls.ITEM_TYPES or item_type not in target_scheme:
+                raise UnsupportedFormatError(f"Unknown item type \"{item_type}\" in target version")
+
+            item_cls = cls.ITEM_TYPES[item_type]
+            cls_fields = {f.name: f for f in fields(item_cls)}
+
+            old_fields = set(prev_scheme.get(item_type, {}).keys())
+            new_fields = set(target_scheme[item_type].keys())
+
+            for removed_field in old_fields - new_fields:
+                item_copy.pop(removed_field, None)
+
+            for added_field in new_fields - old_fields:
+                if added_field in item_copy:
+                    continue
+                f_obj = cls_fields[added_field]
+                if f_obj.default is not MISSING:
+                    item_copy[added_field] = f_obj.default
+                elif f_obj.default_factory is not MISSING:
+                    item_copy[added_field] = f_obj.default_factory()
+                else:
+                    raise UnsupportedFormatError(
+                        f"Cannot auto-migrate {item_type}: new field \"{added_field}\" has no default value"
+                    )
+
+            migrated_items.append(item_copy)
+
+        data["format_version"] = target_version
+        data["items"] = migrated_items
+
 
     @classmethod
     def get_format_version(cls) -> str:
-        schema = json.dumps(
-            cls.get_json_schema(),
-            sort_keys=True,
-            ensure_ascii=False
-        )
-        return hashlib.sha256(schema.encode("utf-8")).hexdigest()
+        current_scheme = cls.get_contract_scheme()
+        try:
+            with open(".catalog_history/contract_history.json", "r", encoding="utf-8") as f:
+                contract_history = json.load(f)
+        except (FileNotFoundError, JSONDecodeError):
+            contract_history = []
+
+        if contract_history:
+            last_entry = contract_history[-1]
+            if last_entry.get('scheme') == current_scheme:
+                return str(last_entry["version"])
+
+            current_version = int(last_entry["version"]) + 1
+        else:
+            current_version = 1
+
+        payload = {
+            "version": str(current_version),
+            "scheme": current_scheme,
+        }
+        contract_history.append(payload)
+
+        with open(".catalog_history/contract_history.json", "w", encoding="utf-8") as f:
+            json.dump(contract_history, f, ensure_ascii=False, indent=4)
+
+        return str(current_version)
 
 
     def add(self, item: MediaItem) -> None:
@@ -235,8 +298,14 @@ class MediaCatalog:
 
         expected_version = self.get_format_version()
         version = export_data["format_version"]
-        if not isinstance(version, str) or version != expected_version:
+        if not isinstance(version, str):
             raise UnsupportedFormatError(f"Unsupported format version: \"{version}\" (expected \"{expected_version}\")")
+
+        if version != expected_version:
+            if version.isdigit() and expected_version.isdigit():
+                self.migrate_prev_to_curr(data=export_data, prev_version=version, target_version=expected_version)
+            else:
+                raise UnsupportedFormatError(f"Unsupported format version: \"{version}\" (expected \"{expected_version}\")")
 
         raw_items = export_data["items"]
         if not isinstance(raw_items, list):
