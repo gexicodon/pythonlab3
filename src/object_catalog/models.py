@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from dataclasses import MISSING, asdict, dataclass, field, fields
 from datetime import date
 from json import JSONDecodeError
@@ -11,6 +12,7 @@ from src.object_catalog.errors import (
     InvalidItemError,
     ItemNotFoundError,
     ObjectCatalogError,
+    UndoError,
     UnsupportedFormatError,
 )
 from src.object_catalog.utils import time_format
@@ -73,7 +75,6 @@ class AudioItem(MediaItem):
     duration_seconds: int
     artist: str | None = None
     album: str | None = None
-    migrant: str | None = None
 
     def __post_init__(self):
         super().__post_init__()
@@ -107,6 +108,7 @@ class MediaCatalog:
     data: dict[str, MediaItem] = field(default_factory=dict)
     categories: dict[str, list[str]] = field(default_factory=dict)
     names: dict[str, list[str]] = field(default_factory=dict)
+    last_undo: Callable[[], None] | None = field(default=None)
 
     ITEM_TYPES: ClassVar[dict[str, type[MediaItem]]] = {
         "MediaItem": MediaItem,
@@ -225,15 +227,17 @@ class MediaCatalog:
         if self.__contains__(item.id):
             raise DuplicateError(f"Trying to insert object with existing id \"{item.id}\" in catalog")
 
-        self.data[item.id] = item
+        self.insert(item)
 
-        if item.category not in self.categories:
-            self.categories[item.category] = []
-        self.categories[item.category].append(item.id)
+        self.last_undo = lambda: self.delete(item.id)
 
-        if item.name.lower() not in self.names:
-            self.names[item.name.lower()] = []
-        self.names[item.name.lower()].append(item.id)
+    def undo(self) -> None:
+        if self.last_undo is None:
+            raise UndoError("Nothing to undo!")
+
+        action = self.last_undo
+        self.last_undo = None
+        action()
 
     def get(self, item_id: str) -> MediaItem:
         found = self.data.get(item_id)
@@ -246,15 +250,9 @@ class MediaCatalog:
         if item_id not in self.data:
             raise ItemNotFoundError(f"Item with id \"{item_id}\" not found in catalog")
 
-        item = self.data.pop(item_id)
+        removed_item = self.delete(item_id)
 
-        self.categories[item.category].remove(item.id)
-        if not self.categories[item.category]:
-            self.categories.pop(item.category)
-
-        self.names[item.name.lower()].remove(item.id)
-        if not self.names[item.name.lower()]:
-            self.names.pop(item.name.lower())
+        self.last_undo = lambda: self.insert(removed_item)
 
     def find_by_category(self, category: str) -> list[MediaItem]:
         item_ids = self.categories.get(category, [])
@@ -345,7 +343,22 @@ class MediaCatalog:
         self.categories = catalog.categories
         self.names = catalog.names
 
+    def insert(self, item: MediaItem) -> None:
+        self.data[item.id] = item
+        self.categories.setdefault(item.category, []).append(item.id)
+        self.names.setdefault(item.name.lower(), []).append(item.id)
 
+    def delete(self, item_id: str) -> MediaItem:
+        item = self.data.pop(item_id)
 
+        self.categories[item.category].remove(item.id)
+        if not self.categories[item.category]:
+            self.categories.pop(item.category)
+
+        self.names[item.name.lower()].remove(item.id)
+        if not self.names[item.name.lower()]:
+            self.names.pop(item.name.lower())
+
+        return item
 
 

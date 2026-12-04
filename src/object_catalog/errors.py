@@ -15,3 +15,6 @@ class CorruptedFileError(ObjectCatalogError):
 
 class UnsupportedFormatError(ObjectCatalogError):
     pass
+
+class UndoError(ObjectCatalogError):
+    pass

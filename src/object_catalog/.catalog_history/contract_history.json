@@ -29,37 +29,5 @@
                 "album": "str | None"
             }
         }
-    },
-    {
-        "version": "2",
-        "scheme": {
-            "MediaItem": {
-                "id": "<class 'str'>",
-                "name": "<class 'str'>",
-                "category": "<class 'str'>",
-                "date": "<class 'datetime.date'>",
-                "source": "<class 'str'>"
-            },
-            "VideoItem": {
-                "id": "<class 'str'>",
-                "name": "<class 'str'>",
-                "category": "<class 'str'>",
-                "date": "<class 'datetime.date'>",
-                "source": "<class 'str'>",
-                "duration_seconds": "<class 'int'>",
-                "resolution": "<class 'str'>"
-            },
-            "AudioItem": {
-                "id": "<class 'str'>",
-                "name": "<class 'str'>",
-                "category": "<class 'str'>",
-                "date": "<class 'datetime.date'>",
-                "source": "<class 'str'>",
-                "duration_seconds": "<class 'int'>",
-                "artist": "str | None",
-                "album": "str | None",
-                "migrant": "str | None"
-            }
-        }
     }
 ]

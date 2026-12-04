@@ -9,10 +9,10 @@ def print_catalog(catalog: MediaCatalog) -> None:
         print(item.__str__())
 
 def main() -> None:
-    print("=== Demonstration of catalog ===")
     catalog = MediaCatalog()
+    print("=== Demonstration of catalog ===")
     while True:
-        choice = input("1 - Print catalog\n2 - Add item to catalog\n3 - Delete item from catalog\n4 - Get item by ID\n5 - Find item by category\n6 - Find item by name\n7 - export catalog to JSON\n8 - import catalog from JSON\n0 - exit\nYour choice:")
+        choice = input("1 - Print catalog\n2 - Add item to catalog\n3 - Delete item from catalog\n4 - Get item by ID\n5 - Find item by category\n6 - Find item by name\n7 - export catalog to JSON\n8 - import catalog from JSON\n9 - undo last operation\n0 - exit\nYour choice:")
         try:
             match int(choice):
                 case 1:
@@ -51,6 +51,10 @@ def main() -> None:
 
                 case 8:
                     catalog.load_from_json(input("Please input the filepath of JSON file:"))
+                    print(f"(Current version of JSON contract: {catalog.get_format_version()})")
+
+                case 9:
+                    catalog.undo()
 
                 case 0:
                     print("Goodbye!")
