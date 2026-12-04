@@ -1,3 +1,4 @@
+from dataclasses import FrozenInstanceError
 from datetime import date
 
 from src.object_catalog.errors import ObjectCatalogError
@@ -63,7 +64,7 @@ def main() -> None:
                 case _:
                     print("Invalid input")
 
-        except (ValueError, ObjectCatalogError, FileNotFoundError) as e:
+        except (ValueError, ObjectCatalogError, FileNotFoundError, FrozenInstanceError) as e:
                     print(f"{e.__class__.__name__}: {e}")
 
 if __name__ == "__main__":
