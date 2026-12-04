@@ -2,12 +2,15 @@
     "format_version": "1",
     "items": [
         {
-            "id": "jdkjfs",
-            "name": "dsfsfd",
-            "category": "fkfdjs",
-            "date": "2000-01-01",
-            "source": "dksjsjdfldf",
-            "type": "MediaItem"
+            "id": "dsfhkjhkjdfs",
+            "name": "dfsjfldjk",
+            "category": "jdfljkd",
+            "date": "2020-01-01",
+            "source": "fdshjklfdshlkj",
+            "duration_seconds": 67,
+            "artist": null,
+            "album": null,
+            "type": "AudioItem"
         }
     ]
 }

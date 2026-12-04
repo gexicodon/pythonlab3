@@ -5,6 +5,11 @@ from datetime import date
 from json import JSONDecodeError
 from re import fullmatch
 from typing import ClassVar
+from pathlib import Path
+
+
+HISTORY_DIR = Path(__file__).resolve().parent.parent / "object_catalog/.catalog_history"
+HISTORY_FILE = HISTORY_DIR / "contract_history.json"
 
 from src.object_catalog.errors import (
     CorruptedFileError,
@@ -139,7 +144,7 @@ class MediaCatalog:
             raise CorruptedFileError(f"Expected a list of items, got {type(data.get('items'))}")
 
         try:
-            with open(".catalog_history/contract_history.json", "r", encoding="utf-8") as f:
+            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
                 contract_history = json.load(f)
         except (FileNotFoundError, JSONDecodeError) as e:
             raise UnsupportedFormatError("Contract history not found for migration") from e
@@ -194,7 +199,7 @@ class MediaCatalog:
     def get_format_version(cls) -> str:
         current_scheme = cls.get_contract_scheme()
         try:
-            with open(".catalog_history/contract_history.json", "r", encoding="utf-8") as f:
+            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
                 contract_history = json.load(f)
         except (FileNotFoundError, JSONDecodeError):
             contract_history = []
@@ -214,7 +219,7 @@ class MediaCatalog:
         }
         contract_history.append(payload)
 
-        with open(".catalog_history/contract_history.json", "w", encoding="utf-8") as f:
+        with open(HISTORY_FILE, "w", encoding="utf-8") as f:
             json.dump(contract_history, f, ensure_ascii=False, indent=4)
 
         return str(current_version)
@@ -222,7 +227,7 @@ class MediaCatalog:
 
     def add(self, item: MediaItem) -> None:
         if not isinstance(item, MediaItem):
-            raise InvalidItemError("Trying to insert not a MediaObject in catalog")
+            raise InvalidItemError("Trying to insert not a MediaItem in catalog")
 
         if self.__contains__(item.id):
             raise DuplicateError(f"Trying to insert object with existing id \"{item.id}\" in catalog")

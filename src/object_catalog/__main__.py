@@ -13,7 +13,7 @@ def main() -> None:
     catalog = MediaCatalog()
     print("=== Demonstration of catalog ===")
     while True:
-        choice = input("1 - Print catalog\n2 - Add item to catalog\n3 - Delete item from catalog\n4 - Get item by ID\n5 - Find item by category\n6 - Find item by name\n7 - export catalog to JSON\n8 - import catalog from JSON\n9 - undo last operation\n0 - exit\nYour choice:")
+        choice = input("1 - Print catalog\n2 - Add item to catalog\n3 - Delete item from catalog\n4 - Get item by ID\n5 - Find items by category\n6 - Find items by name\n7 - export catalog to JSON\n8 - import catalog from JSON\n9 - undo last operation\n0 - exit\nYour choice:")
         try:
             match int(choice):
                 case 1:
